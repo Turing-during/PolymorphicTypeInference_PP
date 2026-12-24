@@ -70,22 +70,71 @@ occurs varId _ = False
 -- Pre: All variables in the expression have a binding in the given 
 --      type environment
 inferType :: Expr -> TEnv -> Type
-inferType
-  = undefined
+inferType (Number _) _ = TInt
+inferType (Boolean _) _ = TBool
+inferType (Id varId) env = tryToLookUp varId TErr env
+inferType (Prim primId) _ = tryToLookUp primId TErr primTypes
+inferType (Cond e1 e2 e3) env =
+    if type1 == TBool && type2 == type3
+        then type1
+        else TErr
+    where
+        type1 = inferType e1 env
+        type2 = inferType e2 env
+        type3 = inferType e3 env
+
+inferType (App e1 e2) env = inferApp type1 type2
+    where
+        type1 = inferType e1 env
+        type2 = inferType e2 env
+        inferApp :: Type -> Type -> Type
+        inferApp (TFun t1 t2) t
+            | t == t1 = t2
+            | otherwise = TErr
+        inferApp _ _ = TErr
 
 ------------------------------------------------------
 -- PART III
 
-applySub
-  = undefined
+applySub :: Sub -> Type -> Type
+applySub s (TVar id) = tryToLookUp id (TVar id) s
+applySub s (TFun type1 type2) = TFun (applySub s type1) (applySub s type2)
+applySub _ TInt = TInt
+applySub _ TBool = TBool
+applySub _ TErr = TErr
 
 unify :: Type -> Type -> Maybe Sub
 unify t t'
   = unifyPairs [(t, t')] []
 
 unifyPairs :: [(Type, Type)] -> Sub -> Maybe Sub
-unifyPairs
-  = undefined
+unifyPairs [] sub = Just sub
+unifyPairs ((TInt, TInt) : pairs) sub = unifyPairs pairs sub
+unifyPairs ((TBool, TBool) : pairs) sub = unifyPairs pairs sub
+unifyPairs ((TVar v, TVar v') : pairs) sub
+    | v == v' = unifyPairs pairs sub
+    | otherwise = Nothing
+
+unifyPairs ((TVar v, t) : pairs) sub =
+    if occurs v t
+        then Nothing
+        else unifyPairs newPairs newSub
+            where
+                newSub = (v, t) : sub
+                newPairs = map ((\f (fst, snd) -> (f fst, f snd)) (applySub [(v, t)])) pairs
+
+unifyPairs ((t, TVar v) : pairs) sub =
+    if occurs v t
+        then Nothing
+        else unifyPairs newPairs newSub
+            where
+                newSub = (v, t) : sub
+                newPairs = map ((\f (fst, snd) -> (f fst, f snd)) (applySub [(v, t)])) pairs
+
+unifyPairs ((TFun t1 t2, TFun t1' t2') : pairs) sub = unifyPairs newPairs sub
+    where newPairs = (t1, t1') : (t2, t2') : pairs
+
+unifyPairs _ _ = Nothing
 
 ------------------------------------------------------
 -- PART IV
