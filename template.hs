@@ -56,11 +56,12 @@ tryToLookUp key def pairs = fromMaybe def (lookup key pairs)
 
 -- Pre: The given value is in the table
 reverseLookUp :: Eq b => b -> [(a, b)] -> [a]
-reverseLookUp value pairs = undefined
+reverseLookUp val = concatMap (\(key, val') -> if val == val' then [key] else [])
 
 occurs :: String -> Type -> Bool
-occurs 
-  = undefined
+occurs varId (TVar varId') = varId == varId'
+occurs varId (TFun t1 t2) = occurs varId t1 || occurs varId t2
+occurs varId _ = False
 
 ------------------------------------------------------
 -- PART II
