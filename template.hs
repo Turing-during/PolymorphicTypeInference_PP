@@ -56,12 +56,13 @@ tryToLookUp key def pairs = fromMaybe def (lookup key pairs)
 
 -- Pre: The given value is in the table
 reverseLookUp :: Eq b => b -> [(a, b)] -> [a]
-reverseLookUp val = concatMap (\(key, val') -> if val == val' then [key] else [])
+reverseLookUp val pairs = [key | (key, val') <- pairs, val == val']
+--reverseLookUp val = concatMap (\(key, val') -> if val == val' then [key] else [])
 
 occurs :: String -> Type -> Bool
 occurs varId (TVar varId') = varId == varId'
 occurs varId (TFun t1 t2) = occurs varId t1 || occurs varId t2
-occurs varId _ = False
+occurs _ _ = False
 
 ------------------------------------------------------
 -- PART II
@@ -97,6 +98,7 @@ inferType (App e1 e2) env = inferApp type1 type2
 -- PART III
 
 applySub :: Sub -> Type -> Type
+--id variable name shadows preludes id so use a better name like v
 applySub s (TVar id) = tryToLookUp id (TVar id) s
 applySub s (TFun type1 type2) = TFun (applySub s type1) (applySub s type2)
 applySub _ TInt = TInt
@@ -113,8 +115,8 @@ unifyPairs ((TInt, TInt) : pairs) sub = unifyPairs pairs sub
 unifyPairs ((TBool, TBool) : pairs) sub = unifyPairs pairs sub
 unifyPairs ((TVar v, TVar v') : pairs) sub
     | v == v' = unifyPairs pairs sub
-    | otherwise = Nothing
 
+-- What were you doing crazy code repetition???
 unifyPairs ((TVar v, t) : pairs) sub =
     if occurs v t
         then Nothing
@@ -130,6 +132,8 @@ unifyPairs ((t, TVar v) : pairs) sub =
             where
                 newSub = (v, t) : sub
                 newPairs = map ((\f (fst, snd) -> (f fst, f snd)) (applySub [(v, t)])) pairs
+                -- Could maybe clean this lambda with a helper too and fst and snd
+                -- May not be great variable names as kind of shadows prelude functions
 
 unifyPairs ((TFun t1 t2, TFun t1' t2') : pairs) sub = unifyPairs newPairs sub
     where newPairs = (t1, t1') : (t2, t2') : pairs
